@@ -98,9 +98,10 @@ def test_service_selector_matches_deployment_pod_label(
     )
 
     # Extract the app label from the Service selector.
+
     service_match = re.search(
-        r"(?m)^[ ]{4}selector:[ ]*\n"
-        r"^[ ]{6}app:[ ]*(\S+)",
+        r"(?m)^[ ]{2}selector:[ ]*\n"
+        r"^[ ]{4}app:[ ]*(\S+)",
         service_text,
     )
 
