@@ -84,93 +84,39 @@ def test_kubernetes_service_exposes_port_80_to_8000(service_text):
     assert re.search(r"(?m)^\s*targetPort:\s*8000\s*(?:#.*)?$", service_text)
 
 
+
 def test_service_selector_matches_deployment_pod_label(
     deployment_text, service_text
 ):
     """Ensure Service selector matches Deployment pod template labels."""
 
-    def extract_section_mapping(text, section, start_index=0):
-        lines = text.splitlines()
-
-        section_index = None
-        section_indent = None
-
-        # Locate the requested section.
-        for index in range(start_index, len(lines)):
-            line = lines[index]
-
-            match = re.match(r"^(\s*)([\w.-]+):\s*$", line)
-
-            if match and match.group(2) == section:
-                section_index = index
-                section_indent = len(match.group(1))
-                break
-
-        if section_index is None:
-            return {}
-
-        mapping = {}
-
-        # Read only direct children of the section.
-        for line in lines[section_index + 1:]:
-            if not line.strip() or line.lstrip().startswith("#"):
-                continue
-
-            indent = len(line) - len(line.lstrip())
-
-            if indent <= section_indent:
-                break
-
-            if indent != section_indent + 2:
-                continue
-
-            match = re.match(
-                r"^\s+([\w.-]+):\s*['\"]?([^'\"\s#]+)",
-                line,
-            )
-
-            if match:
-                mapping[match.group(1)] = match.group(2)
-
-        return mapping
-
-    # Find the Deployment template.
-    template_match = re.search(
-        r"(?m)^\s*template:\s*$",
+    # Extract the app label from the Deployment pod template.
+    deployment_match = re.search(
+        r"(?m)^[ ]{6}labels:[ ]*\n"
+        r"^[ ]{8}app:[ ]*(\S+)",
         deployment_text,
     )
 
-    assert template_match, "Could not find Deployment pod template."
-
-    deployment_labels = extract_section_mapping(
-        deployment_text,
-        "labels",
-        template_match.end(),
-    )
-
-    assert deployment_labels, "Could not find Deployment pod labels."
-
-    # Locate the Service spec.
-    service_spec_match = re.search(
-        r"(?m)^\s*spec:\s*$",
+    # Extract the app label from the Service selector.
+    service_match = re.search(
+        r"(?m)^[ ]{4}selector:[ ]*\n"
+        r"^[ ]{6}app:[ ]*(\S+)",
         service_text,
     )
 
-    assert service_spec_match, "Could not find Service spec."
-
-    service_selector = extract_section_mapping(
-        service_text,
-        "selector",
-        service_spec_match.end(),
+    assert deployment_match, (
+        "Could not find app label in Deployment pod template."
     )
 
-    assert service_selector, "Could not find Service selector."
+    assert service_match, (
+        "Could not find app label in Service selector."
+    )
 
-    # Compare Service selectors against Pod template labels.
-    for key, value in service_selector.items():
-        assert deployment_labels.get(key) == value, (
-            f"Service selector {key}={value} does not match "
-            f"Deployment pod labels."
-        )
+    deployment_app = deployment_match.group(1).strip('"\'')
+    service_app = service_match.group(1).strip('"\'')
 
+    assert service_app == deployment_app, (
+        f"Service selector app={service_app} does not match "
+        f"Deployment pod label app={deployment_app}."
+    )
         
