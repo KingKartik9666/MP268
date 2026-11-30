@@ -159,9 +159,23 @@ def test_all_checks_and_clean_dataframe():
         "litres_from_tank_dip_next_day": 12010,
         "litres_per_day": 12000,
     }
-    synthetic_train = pd.DataFrame([row_a, row_b, row_c, row_a])
+    row_d = {
+        "record_id": "R4",
+        "date": "2026-01-04",
+        "highway_distance_km": 4.5,
+        "nearby_pumps": 3,
+        "price_rs": 95.5,
+        "trucks_passing": 850,
+        "temp_c": 24.5,
+        "staff": 7,
+        "ownership": "public sector",
+        "zone": "City",
+        "litres_from_tank_dip_next_day": 13510,
+        "litres_per_day": 13500,
+    }
+    synthetic_train = pd.DataFrame([row_a, row_b, row_c, row_d, row_a])
     synthetic_later = synthetic_train.drop(columns=["litres_from_tank_dip_next_day"]).assign(
-        ownership=["public_sector", "cooperative", "private", "public_sector"]
+        ownership=["public_sector", "cooperative", "private", "public_sector", "public_sector"]
     )
     synthetic_holdout = synthetic_later.drop(columns=["litres_per_day"])
 
@@ -174,8 +188,8 @@ def test_all_checks_and_clean_dataframe():
     assert checks.check_spelling_variants(synthetic_train, synthetic_later, ["ownership"])["present"] is True
 
     cleaned = clean_dataframe(synthetic_train, cfg, is_train=True)
-    assert len(cleaned) == 3
+    assert len(cleaned) == 4
     assert "litres_from_tank_dip_next_day" not in cleaned.columns
     assert cleaned.loc[1, "highway_distance_km"] == pytest.approx(6.0)
     assert pd.isna(cleaned.loc[0, "staff"])
-    assert list(cleaned["ownership"]) == ["public_sector", "cooperative", "private"]
+    assert list(cleaned["ownership"]) == ["public_sector", "cooperative", "private", "public_sector"]
