@@ -1,19 +1,24 @@
 import json
+from unittest.mock import patch
+import joblib
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from sklearn.dummy import DummyRegressor
 
-import app.main as app_main
+dummy_model = DummyRegressor(strategy="constant", constant=18500.0)
+dummy_model.fit([[0]], [18500.0])
+
+with patch.object(joblib, "load", return_value=dummy_model):
+    import app.main as app_main
+
 import src.mp268.checks as checks
 from src.mp268.clean import clean_dataframe
 
 
 @pytest.fixture(autouse=True)
 def mock_champion_model(monkeypatch):
-    dummy = DummyRegressor(strategy="constant", constant=18500.0)
-    dummy.fit([[0]], [18500.0])
-    monkeypatch.setattr(app_main, "model", dummy)
+    monkeypatch.setattr(app_main, "model", dummy_model)
 
 
 client = TestClient(app_main.app)
