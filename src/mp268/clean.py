@@ -9,7 +9,16 @@ def load_params(path: str = "params.yaml") -> dict:
         return yaml.safe_load(f)
 
 
+def validate_required_columns(df: pd.DataFrame, required_cols: list[str]) -> None:
+    missing = [col for col in required_cols if col not in df.columns]
+    if missing:
+        raise ValueError(f"Missing required columns: {missing}")
+
+
 def clean_dataframe(df: pd.DataFrame, cfg: dict, is_train: bool = True) -> pd.DataFrame:
+    required = cfg["features"]["numeric"] + cfg["features"]["categorical"]
+    validate_required_columns(df, required)
+
     df = df.copy()
     clean_cfg = cfg["cleaning"]
 
