@@ -25,6 +25,15 @@ def mock_champion_model(monkeypatch):
 client = TestClient(app_main.app)
 
 
+def test_root_endpoint():
+    response = client.get("/")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["service"] == "MP268 Surat Fuel Sales Prediction Service"
+    assert body["status"] == "running"
+    assert body["model_loaded"] is True
+
+
 def test_health_endpoint():
     response = client.get("/health")
     assert response.status_code == 200
@@ -113,6 +122,48 @@ def test_predict_rejects_invalid_category():
     }
     response = client.post("/predict", json=payload)
     assert response.status_code == 422
+
+
+def test_predict_rejects_invalid_zone():
+    payload = {
+        "highway_distance_km": 5.2,
+        "nearby_pumps": 4,
+        "price_rs": 98.5,
+        "trucks_passing": 1200,
+        "temp_c": 31.0,
+        "staff": 5.0,
+        "ownership": "public_sector",
+        "zone": "Rural",
+    }
+    response = client.post("/predict", json=payload)
+    assert response.status_code == 422
+
+
+def test_clean_dataframe_raises_on_missing_required_column():
+    cfg = checks.load_params()
+    incomplete_df = pd.DataFrame([{"highway_distance_km": 5.0, "zone": "Highway"}])
+    with pytest.raises(ValueError, match="Missing required columns"):
+        clean_dataframe(incomplete_df, cfg, is_train=False)
+
+
+def test_clean_dataframe_inference_mode_preserves_rows():
+    cfg = checks.load_params()
+    row = {
+        "highway_distance_km": 15.0,
+        "nearby_pumps": 3,
+        "price_rs": 95.0,
+        "trucks_passing": 900,
+        "temp_c": 25.0,
+        "staff": 9999,
+        "ownership": "PUB.",
+        "zone": "Industrial",
+    }
+    inference_df = pd.DataFrame([row, row])
+    cleaned = clean_dataframe(inference_df, cfg, is_train=False)
+    assert len(cleaned) == 2
+    assert cleaned.loc[0, "highway_distance_km"] == pytest.approx(15.0)
+    assert pd.isna(cleaned.loc[0, "staff"])
+    assert list(cleaned["ownership"]) == ["public_sector", "public_sector"]
 
 
 def test_all_checks_and_clean_dataframe():
