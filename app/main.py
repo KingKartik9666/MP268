@@ -59,6 +59,15 @@ class PredictRequest(BaseModel):
     zone: Literal["Highway", "City", "Industrial"]
 
 
+@app.get("/")
+def root():
+    return {
+        "service": "MP268 Surat Fuel Sales Prediction Service",
+        "status": "running",
+        "model_loaded": model is not None,
+    }
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
