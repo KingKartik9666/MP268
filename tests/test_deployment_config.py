@@ -87,30 +87,31 @@ def test_kubernetes_service_exposes_port_80_to_8000(service_text):
 def test_service_selector_matches_deployment_pod_label(
     deployment_text, service_text
 ):
-    """Ensure the Service selector matches Deployment pod template labels."""
+    """Ensure Service selector matches Deployment pod template labels."""
 
-    def extract_mapping(text, section, start=0):
-        """Extract only immediate key-value entries of a YAML section."""
+    def extract_section_mapping(text, section, start_index=0):
         lines = text.splitlines()
 
         section_index = None
         section_indent = None
 
-        for index in range(start, len(lines)):
+        # Locate the requested section.
+        for index in range(start_index, len(lines)):
             line = lines[index]
 
             match = re.match(r"^(\s*)([\w.-]+):\s*$", line)
+
             if match and match.group(2) == section:
                 section_index = index
                 section_indent = len(match.group(1))
                 break
 
         if section_index is None:
-            return None, None
+            return {}
 
-        entries = {}
-        child_indent = None
+        mapping = {}
 
+        # Read only direct children of the section.
         for line in lines[section_index + 1:]:
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
@@ -120,46 +121,56 @@ def test_service_selector_matches_deployment_pod_label(
             if indent <= section_indent:
                 break
 
-            match = re.match(r"^\s+([\w.-]+):\s*['\"]?([^'\"\s#]+)", line)
+            if indent != section_indent + 2:
+                continue
+
+            match = re.match(
+                r"^\s+([\w.-]+):\s*['\"]?([^'\"\s#]+)",
+                line,
+            )
 
             if match:
-                current_indent = indent
+                mapping[match.group(1)] = match.group(2)
 
-                if child_indent is None:
-                    child_indent = current_indent
+        return mapping
 
-                if current_indent == child_indent:
-                    entries[match.group(1)] = match.group(2)
-
-        return entries, section_index
-
-    # Locate the Deployment pod template.
+    # Find the Deployment template.
     template_match = re.search(
-        r"(?m)^(\s*)template:\s*$",
+        r"(?m)^\s*template:\s*$",
         deployment_text,
     )
 
     assert template_match, "Could not find Deployment pod template."
 
-    template_start = template_match.end()
-
-    deployment_labels, _ = extract_mapping(
+    deployment_labels = extract_section_mapping(
         deployment_text,
         "labels",
-        template_start,
-    )
-
-    # Extract the Service selector.
-    service_selector, _ = extract_mapping(
-        service_text,
-        "selector",
+        template_match.end(),
     )
 
     assert deployment_labels, "Could not find Deployment pod labels."
+
+    # Locate the Service spec.
+    service_spec_match = re.search(
+        r"(?m)^\s*spec:\s*$",
+        service_text,
+    )
+
+    assert service_spec_match, "Could not find Service spec."
+
+    service_selector = extract_section_mapping(
+        service_text,
+        "selector",
+        service_spec_match.end(),
+    )
+
     assert service_selector, "Could not find Service selector."
 
+    # Compare Service selectors against Pod template labels.
     for key, value in service_selector.items():
         assert deployment_labels.get(key) == value, (
             f"Service selector {key}={value} does not match "
             f"Deployment pod labels."
         )
+
+        
