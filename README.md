@@ -205,6 +205,7 @@ FastAPI is used to build a prediction service.
 
 | Endpoint | Method | Purpose |
 |---|---|---|
+| `/` | GET | Service metadata and model load status |
 | `/health` | GET | Health status of the API |
 | `/predict` | POST | Generate sales predictions |
 
@@ -353,3 +354,47 @@ Every group member contributes through individual commits, collaborative develop
 **G252 | MP268 | SCSE3040 MLOps | Batch 76**
 
 Fuel Station Daily Sales Prediction – Surat
+
+
+---
+
+## Quick Usage Reference (Checks, Cleaning & Prediction API)
+
+### 1. Run Data Quality Checks and Cleaning
+
+```bash
+python -m src.mp268.checks
+python -m src.mp268.clean
+```
+
+### 2. Query the Prediction Service
+
+**Service Metadata (`GET /`) and Health (`GET /health`)**
+
+```bash
+curl http://localhost:8000/
+curl http://localhost:8000/health
+```
+
+**Sample Sales Prediction (`POST /predict`)**
+
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "highway_distance_km": 5.2,
+    "nearby_pumps": 4,
+    "price_rs": 98.5,
+    "trucks_passing": 1200,
+    "temp_c": 31.0,
+    "staff": 8.0,
+    "ownership": "private",
+    "zone": "Highway"
+  }'
+```
+
+### 3. Run the Full Test Suite
+
+```bash
+pytest -v
+```
