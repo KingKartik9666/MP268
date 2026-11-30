@@ -1,4 +1,5 @@
 import json
+import logging
 from unittest.mock import patch
 import joblib
 import pandas as pd
@@ -30,7 +31,8 @@ def test_health_endpoint():
     assert response.json() == {"status": "ok"}
 
 
-def test_predict_valid_and_json_logging(capsys):
+def test_predict_valid_and_json_logging(caplog):
+    caplog.set_level(logging.INFO, logger="mp268.api")
     payload = {
         "highway_distance_km": 5.2,
         "nearby_pumps": 4,
@@ -45,9 +47,10 @@ def test_predict_valid_and_json_logging(capsys):
     assert response.status_code == 200
     assert response.json()["prediction"] == pytest.approx(18500.0)
 
-    captured = capsys.readouterr()
-    log_line = captured.out.strip().splitlines()[-1]
-    parsed = json.loads(log_line)
+    api_records = [r for r in caplog.records if r.name == "mp268.api"]
+    assert len(api_records) >= 1
+    formatted = app_main.JsonFormatter().format(api_records[-1])
+    parsed = json.loads(formatted)
     assert parsed["message"] == "prediction_completed"
     assert parsed["zone"] == "Highway"
 
@@ -142,9 +145,23 @@ def test_all_checks_and_clean_dataframe():
         "litres_from_tank_dip_next_day": 21020,
         "litres_per_day": 21000,
     }
-    synthetic_train = pd.DataFrame([row_a, row_b, row_a])
+    row_c = {
+        "record_id": "R3",
+        "date": "2026-01-03",
+        "highway_distance_km": 4.0,
+        "nearby_pumps": 2,
+        "price_rs": 94.0,
+        "trucks_passing": 800,
+        "temp_c": 24.0,
+        "staff": 6,
+        "ownership": "private",
+        "zone": "City",
+        "litres_from_tank_dip_next_day": 12010,
+        "litres_per_day": 12000,
+    }
+    synthetic_train = pd.DataFrame([row_a, row_b, row_c, row_a])
     synthetic_later = synthetic_train.drop(columns=["litres_from_tank_dip_next_day"]).assign(
-        ownership=["public_sector", "cooperative", "public_sector"]
+        ownership=["public_sector", "cooperative", "private", "public_sector"]
     )
     synthetic_holdout = synthetic_later.drop(columns=["litres_per_day"])
 
@@ -157,8 +174,8 @@ def test_all_checks_and_clean_dataframe():
     assert checks.check_spelling_variants(synthetic_train, synthetic_later, ["ownership"])["present"] is True
 
     cleaned = clean_dataframe(synthetic_train, cfg, is_train=True)
-    assert len(cleaned) == 2
+    assert len(cleaned) == 3
     assert "litres_from_tank_dip_next_day" not in cleaned.columns
     assert cleaned.loc[1, "highway_distance_km"] == pytest.approx(6.0)
     assert pd.isna(cleaned.loc[0, "staff"])
-    assert list(cleaned["ownership"]) == ["public_sector", "cooperative"]
+    assert list(cleaned["ownership"]) == ["public_sector", "cooperative", "private"]
