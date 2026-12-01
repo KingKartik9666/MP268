@@ -30,7 +30,8 @@ class JsonFormatter(logging.Formatter):
 
 logger = logging.getLogger("mp268.api")
 logger.setLevel(logging.INFO)
-logger.propagate = Trueclass DynamicStdoutHandler(logging.StreamHandler):
+logger.propagate = True
+class DynamicStdoutHandler(logging.StreamHandler):
     """Write logs to the current stdout stream."""
 
     def emit(self, record):
