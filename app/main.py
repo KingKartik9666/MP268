@@ -30,11 +30,17 @@ class JsonFormatter(logging.Formatter):
 
 logger = logging.getLogger("mp268.api")
 logger.setLevel(logging.INFO)
-logger.propagate = True
-stdout_handler = logging.StreamHandler(sys.stdout)
+logger.propagate = Trueclass DynamicStdoutHandler(logging.StreamHandler):
+    """Write logs to the current stdout stream."""
+
+    def emit(self, record):
+        self.stream = sys.stdout
+        super().emit(record)
+
+
+stdout_handler = DynamicStdoutHandler()
 stdout_handler.setFormatter(JsonFormatter())
 logger.handlers = [stdout_handler]
-
 app = FastAPI(title="MP268 Surat Fuel Sales Prediction Service")
 
 
