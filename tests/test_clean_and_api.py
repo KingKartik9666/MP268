@@ -40,8 +40,8 @@ def test_health_endpoint():
     assert response.json() == {"status": "ok"}
 
 
-def test_predict_valid_and_json_logging(caplog):
-    caplog.set_level(logging.INFO, logger="mp268.api")
+
+def test_predict_valid_and_json_logging(capsys):
     payload = {
         "highway_distance_km": 5.2,
         "nearby_pumps": 4,
@@ -52,16 +52,26 @@ def test_predict_valid_and_json_logging(caplog):
         "ownership": "private",
         "zone": "Highway",
     }
+
     response = client.post("/predict", json=payload)
+
     assert response.status_code == 200
     assert response.json()["prediction"] == pytest.approx(18500.0)
 
-    api_records = [r for r in caplog.records if r.name == "mp268.api"]
-    assert len(api_records) >= 1
-    formatted = app_main.JsonFormatter().format(api_records[-1])
-    parsed = json.loads(formatted)
+    captured = capsys.readouterr()
+    log_lines = [
+        line for line in captured.out.splitlines()
+        if line.strip()
+    ]
+
+    assert len(log_lines) >= 1
+
+    parsed = json.loads(log_lines[-1])
+    assert parsed["logger"] == "mp268.api"
     assert parsed["message"] == "prediction_completed"
     assert parsed["zone"] == "Highway"
+    assert parsed["ownership"] == "private"
+
 
 
 def test_predict_exact_boundary_values_allowed():
