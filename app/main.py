@@ -30,7 +30,7 @@ class JsonFormatter(logging.Formatter):
 
 logger = logging.getLogger("mp268.api")
 logger.setLevel(logging.INFO)
-logger.propagate = False
+logger.propagate = True
 stdout_handler = logging.StreamHandler(sys.stdout)
 stdout_handler.setFormatter(JsonFormatter())
 logger.handlers = [stdout_handler]
