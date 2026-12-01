@@ -9,5 +9,5 @@ pyyaml==6.0.2
 joblib==1.4.2
 httpx==0.28.0
 pytest==8.3.4
-+anyio==4.6.2.post1
+anyio==4.6.2.post1
 dvc==3.56.0
